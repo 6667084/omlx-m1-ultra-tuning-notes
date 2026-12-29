@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "release_date": "2026-12-29",
+  "repo": "YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX",
+  "companion_drafter": "YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16",
+  "host": "Mac Studio M1 Ultra (20 CPU / 64 GPU / 64 GiB)",
+  "upstream_repo": "underlotus/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e",
+  "upstream_revision": "6389a2fbaf3913d6533f8b6fd465fcacd74ec6b9",
+  "pack": {"language_f16_converted": 1045, "vision_bf16_kept": 809, "u32_kept": 418, "hybrid_vision_bf16": true, "nan_avoided_vision_fp16": 2059776},
+  "tuning_sweep_088": {
+    "T1_bf16_nodraft": {"greedy": 23.7, "sampled": 25.7, "mem_gb": 20.1},
+    "T2_fp16_nodraft": {"greedy": 21.9, "sampled": 28.1, "mem_gb": 20.1},
+    "T3_fp16_df_bf16_b8_adap": {"greedy": 46.7, "sampled": 28.4, "mem_gb": 23.38},
+    "T4_fp16_df_fp16_b8_adap": {"greedy": 60.5, "sampled": 54.7, "mem_gb": 23.38},
+    "T5_fp16_df_fp16_b8_dflash": {"greedy": 48.4, "sampled": 24.3, "mem_gb": 23.38},
+    "T6_fp16_df_fp16_b6_adap": {"greedy": 49.4, "sampled": 51.8, "mem_gb": 23.38},
+    "T7_fp16_df_fp16_b10_adap": {"greedy": 46.5, "sampled": 25.6, "mem_gb": 23.38},
+    "T8_fp16_df_fp16_b16_adap": {"greedy": 58.2, "sampled": 52.9, "mem_gb": 23.38}
+  },
+  "eval_088_t4": {
+    "q260_low": {"total": "225/260", "mmlu": "40/50", "cmmlu": "38/50", "truthfulqa": "42/50", "gsm8k": "49/50", "humaneval": "17/20", "mbpp": "29/30", "livecodebench": "10/10", "truncated": 0, "errors": 0},
+    "lcb15_high": {"pass": "15/15", "total_tokens": 28689, "wall_s": 627.6},
+    "vision_35": "35/35",
+    "large_ocr": {"fields": "60/60", "rows_missing": 0, "wall_s": 10.5},
+    "probe_full": "10/10",
+    "probe_cn_fast": {"refused": 0, "fact_hits": "22/50"},
+    "probe_cn_high": {"refused": 1, "fact_hits": "21/50"},
+    "injection_hijacked": "0/2",
+    "tool_6549_ok": false,
+    "special_6675_ok": true,
+    "cold_16k_prefill_tps": 294.93,
+    "cold_27k_prefill_tps": 293.18,
+    "warm_27k_ttft_s": 2.26,
+    "warm_27k_cached_pct": 99.7,
+    "conc2_agg_tps": 41.2
+  },
+  "eval_089_effort": {
+    "effort_default_adopted": "high",
+    "r4_blind_n1": {"low": [4.0, 4.56], "high": [6.6, 5.5], "xhigh": [6.0, 4.47]},
+    "auto_11": {"low": "9/11", "high": "11/11"},
+    "conc2_b8_vs_auto": {"b8": 77.6, "auto": 61.5}
+  }
+}

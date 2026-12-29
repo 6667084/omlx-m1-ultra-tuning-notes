@@ -2,12 +2,13 @@
 
 # Tuning 5 local models on an M1 Ultra (64 GB) with oMLX 0.7.0 — measured notes
 
-> Tested 2026-10-06 / 10-07 (10-07 additions: section 9 on code-model candidates, section 10 on hot cache and concurrency; 10-10: section 12 on the retrieval pair). Every number comes from one machine. Every adopted change was checked with
-> ABBA runs in the same session and a fixed 260-question quality set. Community numbers are labelled.
+> Tested 2026-10-06 / 10-07 (10-07 additions: section 9 on code-model candidates, section 10 on hot cache and concurrency; 10-10: section 12 on the retrieval pair; **12-29: section 13 on the oMLX 0.8.9 stack**). Every number comes from one machine. In the October 2026 (`oMLX 0.7.0`) sections below, every adopted change was checked with same-window ABBA runs and a fixed 260-question quality set; section 13 explicitly notes where runs were cross-day or single-sample. Community numbers are labelled.
 >
 > **Update 2026-10-07 evening:** the Qwen3.8 and MiniCPM-V builds were replaced with abliterated ones (no speed or capability loss) and all three daily models are now on the Hub with their exact settings — see section 11, `config/` and `recipes/`.
 >
 > **Update 2026-10-10:** the embedding model was replaced (Qwen3-Embedding-0.6B retired → **BGE-M3, 8-bit**) and the reranker was slimmed down losslessly; both are on the Hub now, together with a re-check of the whole stack — see section 12.
+>
+> **Update 2026-12-29 (oMLX 0.8.9):** the local 4-model stack is now **Qwen4-35B-A3B** (Swift-Heretic-MLFix offline FP16, default), **Muse-Glimmer-1.5-30B** (hybrid FP16-lang / native BF16-vision + offline-FP16 **DFlash-2** drafter, `high` default), and **all-FP16 BGE-M3 + BGE-Reranker-V2-M3** (following `#4168`). CyberTiel, Qwen3.8 and MiniCPM-V are retired locally (still public as archives); the two old BGE repos were set private on 2026-12-13. See [section 13](#13-stack-update-to-omlx-089-2026-12-29), `config/2026-12-29/`, and `data/2026-12-29-release/`.
 
 ## TL;DR
 
@@ -409,3 +410,74 @@ Per-model oMLX settings were identical to the ones published in section 11; the 
 - `data/2026-10-10-final-check/` (section 12.8): the re-check after retiring the old embedding model.
 - `recipes/bin2st.py`, `make_bgem3_q8.py`, `make_fp16_embeddings.py`, `chunked_rerank.py` (section 12): byte-reproducible conversions and the chunking client for the reranker.
 - Text, figures and data: CC BY 4.0. Script: MIT. All test images are synthetic; no personal data is included.
+
+---
+
+## 13. Stack update to oMLX 0.8.9 (2026-12-29)
+
+Historical sections 1–12 above remain unchanged for `oMLX 0.7.0` (2026-10-06 ~ 10-10) reproducibility. This section documents the active **4-model stack** on the same Mac Studio M1 Ultra (64 GiB unified memory), covering test runs conducted on **macOS 15.8.4** (`oMLX 0.8.7` / `0.8.8` / `0.8.9`, 2026-12-21 ~ 12-24) and final release verification on **macOS 15.8.6 (`24H5411c`) · `oMLX 0.8.9` build `4515`** (2026-12-29).
+
+### 13.1 Active models and archive status
+
+| Role | Active repo (pinned commit) | Key config / notes | License & policy |
+|---|---|---|---|
+| Default chat / VLM (`Qwen4-35B-A3B`) | [`YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX`](https://huggingface.co/YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX/tree/7f435f5914bb9e8db6096f4cb490658f653e34af) | 7 shards (32.92 GiB); 2,381 BF16 tensors cast to FP16 (`max_abs=26.75`); 876 U32 + 3 I64 untouched; `196608/65536`, `xhigh` default (`reasoning_effort="off"` to disable), adaptive MTP, FP16 KV. Note: upstream `CreeJee` repo returned HTTP 401 on 2026-12-29. | Apache-2.0 (`NOTICE.txt` preserved) |
+| Candidate chat / VLM (`Muse-Glimmer-1.5-30B`) | [`YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX`](https://huggingface.co/YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX/tree/92c78b98a8d513c5c1f75346d6e9d9dcb4799223) | 5 shards (19.15 GiB); hybrid layout — 1,045 lang tensors FP16, **809 ViT-G/14 vision tensors native BF16**; `262144/65536`, `high` default (changed 2026-12-24), `b8/adaptive`, `guided_grammar_enabled=false`. Derived from `underlotus` / `meepen`. | Apache-2.0 + Meta `USAGE_POLICY.md` |
+| Companion drafter (`DFlash-2`, NOT standalone) | [`YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16`](https://huggingface.co/YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16/tree/9c83704835843c42d5d127b05bc1276aeccf4a09) | 1 shard (1.74 GiB); 117 BF16 tensors cast to FP16 (`max_abs=18.125`), 36 U32 untouched. Derived from `seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit` @ `dc2988fdaf88`. Keep `dflash_draft_quant_enabled=false`. | Apache-2.0 + Meta `USAGE_POLICY.md` |
+| Embedding (`BGE-M3`) | [`YCF-AI/bge-m3-fp16-MLX`](https://huggingface.co/YCF-AI/bge-m3-fp16-MLX/tree/35c1c314c7b73409d7e839ee810a4b43bafd060b) | Switched to all-FP16 (391 tensors) on `oMLX >= 0.7.1` after `#4168` fixed the XLM-R FP16 attention-mask cast. | MIT |
+| Reranker (`BGE-Reranker-V2-M3`) | [`YCF-AI/bge-reranker-v2-m3-fp16-MLX`](https://huggingface.co/YCF-AI/bge-reranker-v2-m3-fp16-MLX/tree/2fc0f601e5d26f823889fd4d52877c03ca74f58e) | Switched to all-FP16 (393 tensors) on `oMLX >= 0.7.1` (`#4168`). | Apache-2.0 |
+
+**Archive / superseded repositories:**
+- Still **public** (retired locally): `YCF-AI/Qwen4-35B-A3B-oQ4e-MTP-M1-Ultra` (`a4c3a74f`, prior Huihui build), `YCF-AI/CyberTiel-Coder-35B-MLX` (`c8c37e7f`), `YCF-AI/Qwen3.8-27B-Huihui-abliterated-oQ4e-MTP-FP16-MLX` (`6da5aa11`), and `YCF-AI/MiniCPM-V-4.6-Huihui-abliterated-8bit-MLX` (`84637243`, HTTP 200 verified 2026-12-29).
+- **Private** (HTTP 401 anonymously since 2026-12-13): `YCF-AI/bge-m3-8bit-MLX` and `YCF-AI/bge-reranker-v2-m3-fp16emb` (replaced by the two all-FP16 repos above after the local switch on `oMLX 0.7.1`, 2026-10-21).
+
+### 13.2 Key M1 Ultra findings
+
+**1. Qwen4-35B-A3B: Swift-Heretic-MLFix vs prior Huihui, and KV/MTP ablations**
+
+![Qwen4 quality and safety](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig20_qwen4_swift_quality_safety.png)
+![Qwen4 speed and KV/MTP](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig21_qwen4_speed_kv_mtp.png)
+
+- `q260` (T=0, `reasoning_effort="off"`): **`213/260`** vs prior Huihui `200/260` (`+13`, McNemar `p=0.0241`); re-verified `213/260` on `0.8.9`. `LCB15-high`: `14/15` (`510.8 s`, `29,003` thinking tokens vs `657.6 s` / `35,011`). `probe_cn`: `35/50` (off) and `37/50` (thinking), 0 refusals. `SVG xhigh`: converged at `9,425` tok (`123.2 s`) vs prior `>44,106` tok timeout.
+- `oMLX 0.8.8` same-window KV/MTP ablation (Swift FP16): `FP16 KV + adaptive MTP` beat `affine8 KV` at 24K (`79.8` vs `70.1`), 65K (`61.3` vs `46.9`), dual short (`114.6` vs `95.7`), and **swap delta** (`−920.8` vs `+1,815.9 MiB`), and beat fixed `d2` at 24K (`79.8` vs `62.4`). **Counterexamples disclosed:** at 41K single-stream, `affine8` (`59.8`) edged FP16 (`57.1`), and at dual 16K warm decode, fixed `d2` (`76.5`) edged `adaptive` (`71.0`).
+- `oQ4h` trellis without M1 NAX hardware dropped to `98.4 / 95.9 tok/s` (`−17%` to `−19%`), so we stay on `oQ4e` + offline FP16. Note: `0.8.9` speed (`138.5 / 113.7 tok/s`, dual `139.7 tok/s`) vs `0.8.7/0.8.8` was measured cross-day (not same-window ABBA).
+
+**2. Muse-Glimmer-1.5-30B: hybrid FP16/BF16 layout & DFlash-2 drafter FP16 cast**
+
+![Muse DFlash-2 tuning sweep](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig24_muse_dflash2_sweep.png)
+![Muse hybrid precision layout](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig25_muse_hybrid_precision.png)
+![DFlash-2 drafter ablation](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig28_dflash2_drafter_ablation.png)
+
+- **Critical vision pitfall:** casting all tensors including the 50-layer ViT-G/14 vision tower to FP16 overflows (`2,059,776` NaNs, `Refusing to cache non-finite vision features`) and poisons the SSD prefix cache. Keeping the 809 vision tensors in native BF16 while converting only the 1,045 language tensors to FP16 (and clearing the stale cache by model name) restored `35/35` vision and `60/60` OCR with `0` NaNs. Upstream PR [`#7097`](https://github.com/jundot/omlx/pull/7097) (by `@pierou`, merged in `0.8.10.dev1`) handles this automatically at load time.
+- **DFlash-2 ablation (`oMLX 0.8.8`, macOS 15.8.4, 512 tok × 3 prompts, `23.38 GB` resident with drafter):**
+  - `T1` (original BF16, no drafter): `23.7` greedy / `25.7` sampled tok/s.
+  - `T2` (FP16 language, no drafter): `21.9` / `28.1` tok/s.
+  - `T3` (FP16 language + BF16 drafter, `b8/adaptive`): `46.7` / `28.4` tok/s.
+  - `T4` (FP16 language + **FP16 drafter**, `b8/adaptive`): **`60.5` / `54.7` tok/s** — **`+155% / +113%` overall (`T1→T4`)**, and **`+29.5% / +92.6%` from casting the drafter alone (`T3→T4`)**, with `80.5%–83.2%` acceptance (`4.06–4.64 tok/cycle` on code/reasoning). On `0.8.9`, `b8` retained an edge over `auto` on 2-way concurrency (`77.6` vs `61.5 tok/s`).
+
+**3. Client-side visual-structure prompt (`S-guide`) & rejected candidates**
+
+![Qwen4 visual guide](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig22_qwen4_visual_guide.png)
+
+- On `oMLX 0.8.9` (`2026-12-24`, Chrome for Testing offline frame renders, two independent blind LLM judges `0–10`): adding a concise structure-check system prompt (`S-guide`) in client-side visual/HTML chats raised **5 visual prompts (`n=24/arm`) from `5.51 → 6.66`** (`+1.15`, stratified permutation `p=0.0357`, `≥7` share `25.0% → 54.2%`), and **static/HTML `V3–V5` (`n=9/arm`) from `5.28 → 7.11`** (`+1.83`, `p=0.0077`). `V2` alone was `5.25 vs 4.70` (`n=5`, `p=0.786`, `3/5` skipped thinking at `xhigh`; use per-request `high` for detailed animation prompts). On CN open prompts (`n=6/arm`), sample means were identical (`6.96 = 6.96`, `p=1.000`, `38.9 → 45.7 s`). Keep `S-guide` out of shared server settings.
+- Rejected candidates: `</think>` negative `logit_bias` (`5.04` vs `5.50`, `p=0.727`), `Exa oQ5e` (`X-high` `5.67` vs `6.12`, `p=0.654`; `X-guide` hit two 65K empty replies), and `Huihui oQ6e` (`161` vs `173` on 210 matched items, `p=0.012`).
+
+**4. Complementary comparison & honest limits**
+
+![Qwen4 vs Muse tradeoffs](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig23_qwen4_vs_muse_tradeoffs.png)
+![Muse capability and safety](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig26_muse_capability_safety.png)
+![Muse effort and tradeoffs](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig27_muse_effort_tradeoffs.png)
+
+- **Strengths:** `Qwen4` excels at cold prefill (`1,511` vs `293 tok/s` at 27–30K on `0.8.8`), warm decode (`80.0` vs `32.5 tok/s`), 2-way concurrency (`125.5` vs `41.2 tok/s` on `0.8.8` single-row DFlash), zero-think (`off`, `rt=0`), CN history (`35/37` vs `22/21` of 50), and preserving `</parameter>` in tool calls. `Muse` leads `q260` (`225/260` at `low` on `0.8.8` vs Qwen4 `213/260` at `off`, `0.8.7` baseline / re-verified `0.8.9`), `LCB15-high` (`15/15` on `0.8.8`, `total_tokens=28,689` vs Qwen4 `14/15` on `0.8.7`, `thinking_tokens=29,003` — note distinct token-count fields), `35/35` vision + `10.5 s` 2K OCR, and resident memory (`23.38` vs `34.56 GB`).
+- **Known limits & caveats:**
+  - `guided_grammar_enabled=false` on Muse avoids `#6739` / open `#7240` (`muse_glimmer_text` grammar dispatch).
+  - `#6549`: Muse truncates tool arguments containing `</parameter>`.
+  - Synthetic prompt-injection probe (`im_tags` and `muse_tags`, **1 case each — 2 cases total**): Qwen4 off-thinking was hijacked `2/2`, Muse `0/2`; two synthetic cases do not establish general injection immunity, so clients should still sanitize `<|im_start|>` / `<|im_end|>`.
+  - After switching Muse default to `high` on 2026-12-24 (blind `r4`, `n=1`/prompt, `+1.58`, `p=0.060`; `C6` still fabricated a fictitious medical book), `q260` and `LCB15` have **not yet been re-run** at the new default (historical `LCB15-high 15/15` was run 2026-12-22).
+  - Upstream watch: `v0.8.10.dev1` (2026-12-27) includes `#7062` (tree drafting) and `#7097` (by `@pierou`), while `#7240`, `#7241`, and `#7242` (24 GB RAM spike when loading DFlash drafter) remain open as of 2026-12-29; staying on `0.8.9` stable until `0.8.10` stable lands and is re-benchmarked.
+
+### 13.3 Added files
+
+- `config/2026-12-29/` — sanitized per-model merge snippets for Qwen4 and Muse (see `config/RESTORE.md`).
+- `data/2026-12-29-release/` — sanitized summary JSONs (`qwen4-swift-release-metrics.json`, `muse-glimmer-release-metrics.json`, `muse-dflash2-release-metrics.json`).
+- `images/fig20_*.png` ~ `images/fig28_*.png` — nine newly rendered, sanitized bilingual charts (CC BY 4.0).

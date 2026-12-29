@@ -1,0 +1,30 @@
+{
+  "max_context_window": 196608,
+  "max_tokens": 65536,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0.0,
+  "presence_penalty": 0.0,
+  "repetition_penalty": 1.0,
+  "force_sampling": false,
+  "enable_thinking": true,
+  "thinking_budget_enabled": false,
+  "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+  },
+  "ttl_seconds": 1800,
+  "qwen4_ple_ssd_offload": false,
+  "activation_fp16_enabled": false,
+  "mtp_enabled": true,
+  "guided_grammar_enabled": false,
+  "turboquant_kv_enabled": false,
+  "qwen35_ane_prefill_enabled": false,
+  "moe_expert_offload_enabled": false,
+  "specprefill_enabled": false,
+  "dflash_enabled": false,
+  "vlm_mtp_enabled": false,
+  "loopcd_enabled": false,
+  "is_pinned": false,
+  "trust_remote_code": false
+}

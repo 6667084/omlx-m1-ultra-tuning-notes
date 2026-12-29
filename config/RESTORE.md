@@ -16,3 +16,21 @@ Order · 顺序
 Do not · 不要
 - Re-use stale `mtp_num_draft_tokens` (ignored by 0.7.0); leave MTP depth empty for the MoE model and `mtp_fixed_depth: 2` for the 27B.
 - Turn on hot cache on a 64 GB Mac; set `model_type_override=llm` on vision-capable models; point another engine at the production folder.
+
+---
+
+## Update 2026-12-29 · oMLX 0.8.9 stack (`config/2026-12-29/`)
+
+The original `settings.redacted.json` and `model_settings.json` above remain unchanged for **historical `oMLX 0.7.0` reproducibility**. For the current **4-model `oMLX 0.8.9` (build `4515`)** stack, `config/2026-12-29/` provides **two per-model merge snippets only** (not a full `~/.omlx/model_settings.json` replacement):
+
+1. `config/2026-12-29/qwen4-model-entry.json` → `YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX` (`7f435f5914bb9e8db6096f4cb490658f653e34af`)
+   - Uses `reasoning_effort: "xhigh"` (pass `reasoning_effort="off"` per request to disable thinking), `max_context_window: 196608`, adaptive MTP (`mtp_enabled: true`).
+   - **Important when merging over an older entry:** remove any stale `mtp_fixed_depth` key so Qwen4 does not inherit a fixed depth from an earlier model.
+2. `config/2026-12-29/muse-model-entry.json` → `YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX` (`92c78b98a8d513c5c1f75346d6e9d9dcb4799223`) + companion drafter `YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16` (`9c83704835843c42d5d127b05bc1276aeccf4a09`)
+   - Uses `reasoning_effort: "high"`, `max_context_window: 262144`, `dflash_block_size: 8`, `dflash_verify_mode: "adaptive"`, `dflash_draft_quant_enabled: false`, `guided_grammar_enabled: false` (workaround for `#6739` / `#7240`), `trust_remote_code: false`.
+   - **Path placeholder:** replace the **entire** `<path-to>/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit` value with the absolute path to your downloaded drafter directory. Note that the local directory name omits the `-FP16` suffix used by the Hugging Face repo ID.
+3. **Two BGE models are still required for the complete 4-model stack** (`oMLX >= 0.7.1`, after `#4168` fixed the XLM-R FP16 mask cast):
+   - `YCF-AI/bge-m3-fp16-MLX` (`35c1c314c7b73409d7e839ee810a4b43bafd060b`, 391 FP16 tensors)
+   - `YCF-AI/bge-reranker-v2-m3-fp16-MLX` (`2fc0f601e5d26f823889fd4d52877c03ca74f58e`, 393 FP16 tensors)
+   - The superseded `bge-m3-8bit-MLX` and `bge-reranker-v2-m3-fp16emb` repos were set private on 2026-12-13 (HTTP 401 anonymously).
+4. Keep visual-structure guidance prompts (e.g., `S-guide`) in client-side dedicated drawing/HTML chats only — do not put them into shared oMLX server defaults.

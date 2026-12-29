@@ -5,12 +5,13 @@
 > 关键词：oMLX、MLX、Apple Silicon、M1 Ultra、Lightning MTP、投机解码、BF16→FP16、Qwen3.8-27B、
 > CyberTiel-35B-A3B、MiniCPM-V-4.6、Reranker
 >
-> 测试时间：2026-10-06 ~ 10-07（10-07 追加第 10 节：社区热门代码模型候选实测；第 11 节：hot cache 与并发调优；10-10 追加“补充二”：检索栈重做）。所有数字都在同一台机器上实测，配置可以直接照抄复现。
-> 文中的“社区数据”均注明了来源。
+> 测试时间：2026-10-06 ~ 10-07（10-07 追加第 10 节：社区热门代码模型候选实测；第 11 节：hot cache 与并发调优；10-10 追加“补充二”：检索栈重做；**12-29 追加“补充三”：oMLX 0.8.9 栈更新**）。所有数字都在同一台机器上实测；下文 2026-10（`oMLX 0.7.0`）各节的采纳项均经同窗口 ABBA 实测与 260 题门禁，“补充三”中跨日或单样本项均单独注明。文中的“社区数据”均注明了来源。
 >
 > **2026-10-07 晚更新：** Qwen3.8 与 MiniCPM-V 已换成去审查版（速度与能力无损），三个日常模型连同确切设置已上传 Hub——见“补充”一节、`config/` 与 `recipes/`。
 >
 > **2026-10-10 更新：** 嵌入模型已更换（Qwen3-Embedding-0.6B 下线 → **BGE-M3 8-bit**），重排器做了无损瘦身；两者都已上传 Hub，并对整套栈做了复检——见“补充二”。
+>
+> **2026-12-29 更新（oMLX 0.8.9）：** 本机现役 4 模型栈已更新为 **Qwen4-35B-A3B**（Swift-Heretic-MLFix 离线 FP16，默认）、**Muse-Glimmer-1.5-30B**（语言 FP16 / 视觉原生 BF16 混合精度 + 离线 FP16 **DFlash-2** 草稿，默认 `high`）与**全 FP16 BGE-M3 / BGE-Reranker-V2-M3**（得益于 `#4168` 修复）。CyberTiel、Qwen3.8 与 MiniCPM-V 已在本机退役（保留公开归档），两座旧 BGE 仓库已于 2026-12-13 转为私有。详见[“补充三”](#补充三omlx-089-栈更新2026-12-29)、`config/2026-12-29/` 与 `data/2026-12-29-release/`。
 
 ![test samples](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig7_vision_test_samples.png)
 
@@ -585,3 +586,74 @@ oMLX 0.7.0 的 hot cache（内存缓存层，本机原设 6 GB）存放在 oMLX 
 - 许可：文字、图表与数据采用 CC BY 4.0；脚本采用 MIT。测试图全部为合成数据，不含任何个人信息。
 
 *欢迎拿你的机器复现并回帖交流。M1/M2 用户尤其建议试一下第 4 节的 FP16 转换。*
+
+---
+
+## 补充三：oMLX 0.8.9 栈更新（2026-12-29）
+
+上文第 1–11 节与“补充”“补充二”原样保留，用于 `oMLX 0.7.0`（2026-10-06 ~ 10-10）历史复现。本节记录同一台 Mac Studio M1 Ultra（64 GiB 统一内存）当前的**现役 4 模型栈**：评测运行于 **macOS 15.8.4**（`oMLX 0.8.7` / `0.8.8` / `0.8.9`，2026-12-21 ~ 12-24），最终发布校验环境为 **macOS 15.8.6（`24H5411c`）· `oMLX 0.8.9` build `4515`**（2026-12-29）。
+
+### 补3.1 现役模型与归档状态
+
+| 角色 | 现役固定仓库（commit SHA） | 关键配置与备注 | 许可与政策 |
+|---|---|---|---|
+| 默认对话 / 视觉（`Qwen4-35B-A3B`） | [`YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX`](https://huggingface.co/YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX/tree/7f435f5914bb9e8db6096f4cb490658f653e34af) | 7 分片（32.92 GiB）；2,381 个 BF16 张量离线转 FP16（`max_abs=26.75`）；876 U32 + 3 I64 原字节保留；`196608/65536`、默认 `xhigh`（关思考须传 `reasoning_effort="off"`）、自适应 MTP、FP16 KV。注：原上游 `CreeJee` 仓于 2026-12-29 返回 HTTP 401。 | Apache-2.0（保留 `NOTICE.txt`） |
+| 候选对话 / 视觉（`Muse-Glimmer-1.5-30B`） | [`YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX`](https://huggingface.co/YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX/tree/92c78b98a8d513c5c1f75346d6e9d9dcb4799223) | 5 分片（19.15 GiB）；混合精度——语言 1,045 张量 FP16、**809 个 ViT-G/14 视觉张量保留原生 BF16**；`262144/65536`、默认 `high`（2026-12-24 调整）、`b8/adaptive`、`guided_grammar_enabled=false`。衍生自 `underlotus` / `meepen`。 | Apache-2.0 + Meta `USAGE_POLICY.md` |
+| 配套草稿（`DFlash-2`，非独立） | [`YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16`](https://huggingface.co/YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16/tree/9c83704835843c42d5d127b05bc1276aeccf4a09) | 单分片（1.74 GiB）；117 个 BF16 张量离线转 FP16（`max_abs=18.125`），36 U32 原字节保留。衍生自 `seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit` @ `dc2988fdaf88`。须保持 `dflash_draft_quant_enabled=false`。 | Apache-2.0 + Meta `USAGE_POLICY.md` |
+| 向量检索（`BGE-M3`） | [`YCF-AI/bge-m3-fp16-MLX`](https://huggingface.co/YCF-AI/bge-m3-fp16-MLX/tree/35c1c314c7b73409d7e839ee810a4b43bafd060b) | `oMLX >= 0.7.1`（`#4168` 修复 XLM-R FP16 掩码后）切至全 FP16（391 张量）。 | MIT |
+| 重排（`BGE-Reranker-V2-M3`） | [`YCF-AI/bge-reranker-v2-m3-fp16-MLX`](https://huggingface.co/YCF-AI/bge-reranker-v2-m3-fp16-MLX/tree/2fc0f601e5d26f823889fd4d52877c03ca74f58e) | `oMLX >= 0.7.1`（`#4168`）切至全 FP16（393 张量）。 | Apache-2.0 |
+
+**归档与已取代仓库：**
+- 仍保持**公开**（本机已退役）：`YCF-AI/Qwen4-35B-A3B-oQ4e-MTP-M1-Ultra`（`a4c3a74f`，旧 Huihui 版）、`YCF-AI/CyberTiel-Coder-35B-MLX`（`c8c37e7f`）、`YCF-AI/Qwen3.8-27B-Huihui-abliterated-oQ4e-MTP-FP16-MLX`（`6da5aa11`）、`YCF-AI/MiniCPM-V-4.6-Huihui-abliterated-8bit-MLX`（`84637243`，2026-12-29 匿名 HTTP 200 确认）。
+- 已转**私有**（2026-12-13 起匿名 HTTP 401）：`YCF-AI/bge-m3-8bit-MLX` 与 `YCF-AI/bge-reranker-v2-m3-fp16emb`（本机已于 2026-10-21 在 `oMLX 0.7.1` 切换为上述两款全 FP16 仓）。
+
+### 补3.2 核心实测发现
+
+**1. Qwen4-35B-A3B：Swift-Heretic-MLFix 升级与 KV/MTP 消融**
+
+![Qwen4 quality and safety](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig20_qwen4_swift_quality_safety.png)
+![Qwen4 speed and KV/MTP](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig21_qwen4_speed_kv_mtp.png)
+
+- `q260`（T=0、`reasoning_effort="off"`）：**`213/260`** vs 旧 Huihui `200/260`（`+13`，McNemar `p=0.0241`）；`0.8.9` 复测仍为 `213/260`。`LCB15-high` `14/15`（`510.8 s`，`29,003` 思考 token vs `657.6 s` / `35,011`）；中文史实 `35/50`（关）、`37/50`（开），0 拒答；`SVG xhigh` `9,425` tok 闭合（旧版 `>44,106` 超时）。
+- `oMLX 0.8.8` 同窗口 KV/MTP 消融：`FP16 KV + adaptive MTP` 在 24K（`79.8` vs `70.1`）、65K（`61.3` vs `46.9`）、双路短题（`114.6` vs `95.7`）与 **swap 增量**（`−920.8` vs `+1,815.9 MiB`）上优于 `affine8 KV`，且 24K 优于固定 `d2`（`79.8` vs `62.4`）。**反例披露：** 41K 单路 `affine8`（`59.8`）略高于 FP16（`57.1`），双路 16K 固定 `d2`（`76.5`）略高于 `adaptive`（`71.0`）。
+- `oQ4h` trellis（M1 无 NAX 硬件）贪心/采样掉至 `98.4 / 95.9 tok/s`（`−17%` 至 `−19%`），维持 `oQ4e` 离线 FP16。注：`0.8.9` 速度（`138.5 / 113.7`、双路 `139.7 tok/s`）与 `0.8.7/0.8.8` 为跨日非同时段测得。
+
+**2. Muse-Glimmer-1.5-30B：混合精度布局与 DFlash-2 草稿 FP16 化**
+
+![Muse DFlash-2 tuning sweep](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig24_muse_dflash2_sweep.png)
+![Muse hybrid precision layout](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig25_muse_hybrid_precision.png)
+![DFlash-2 drafter ablation](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig28_dflash2_drafter_ablation.png)
+
+- **视觉精度坑：** 把 50 层 ViT-G/14 视觉塔一并转 FP16 会溢出产生 `2,059,776` NaN（`Refusing to cache non-finite vision features`）并污染 SSD 前缀缓存；保持 809 个视觉张量原生 BF16、仅转 1,045 个语言张量为 FP16 并按模型名清理脏缓存后，恢复 `35/35` 视觉与 `60/60` OCR（0 NaN）。上游 PR [`#7097`](https://github.com/jundot/omlx/pull/7097)（by `@pierou`，已合入 `0.8.10.dev1`）在运行时自动跳过视觉塔重铸。
+- **DFlash-2 八组调优（`oMLX 0.8.8`、`macOS 15.8.4`、512 tok × 3 题，含草稿常驻 `23.38 GB`）：**
+  - `T1`（原版 BF16 无草稿）：贪心 `23.7` / 采样 `25.7 tok/s`。
+  - `T2`（FP16 主干无草稿）：`21.9` / `28.1 tok/s`。
+  - `T3`（FP16 主干 + BF16 草稿，`b8/adaptive`）：`46.7` / `28.4 tok/s`。
+  - `T4`（FP16 主干 + **FP16 草稿**，`b8/adaptive`）：**`60.5` / `54.7 tok/s`**——整体 **`T1→T4` +155% / +113%**，单独转换草稿 **`T3→T4` +29.5% / +92.6%**，接受率 `80.5%–83.2%`（代码/推理 `4.06–4.64 tok/cycle`）。`0.8.9` 复测双路并发 `b8` 优于自动（`77.6` vs `61.5 tok/s`）。
+
+**3. 客户端视觉结构提示词（`S-guide`）与否决候选**
+
+![Qwen4 visual guide](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig22_qwen4_visual_guide.png)
+
+- `oMLX 0.8.9`（`2026-12-24`，Chrome for Testing 断网定帧渲染、双独立大模型盲评 `0–10`）：客户端画图/网页专用会话加 `S-guide` 后，**5 道视觉题合并（`n=24/组`）`5.51 → 6.66`**（`+1.15`，分层置换 `p=0.0357`，`≥7` 分占比 `25.0% → 54.2%`），**静态/网页 `V3–V5`（`n=9/组`）`5.28 → 7.11`**（`+1.83`，`p=0.0077`）。`V2` 单题 `5.25 vs 4.70`（`n=5`，`p=0.786`，`xhigh` 仍有 `3/5` 跳过思考；此类详细动画建议单次选 `high`）。中文开放题（`n=6/组`）该样本均分相同（`6.96 = 6.96`，`p=1.000`，均耗 `38.9 → 45.7 s`）。勿写入 oMLX 共享设置。
+- 否决项：`</think>` 负 `logit_bias`（`5.04` vs `5.50`，`p=0.727`）、`Exa oQ5e`（`X-high` `5.67` vs `6.12`，`p=0.654`；加提示出现 2 次 65K 空回复）、`Huihui oQ6e`（同 210 题 `161` vs `173`，`p=0.012`）。
+
+**4. 双主力互补与已知限制**
+
+![Qwen4 vs Muse tradeoffs](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig23_qwen4_vs_muse_tradeoffs.png)
+![Muse capability and safety](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig26_muse_capability_safety.png)
+![Muse effort and tradeoffs](https://huggingface.co/datasets/YCF-AI/omlx-m1-ultra-tuning-notes/resolve/main/images/fig27_muse_effort_tradeoffs.png)
+
+- **优势互补：** `Qwen4` 胜在冷 prefill（`0.8.8` 27–30K `1,511` vs `293 tok/s`）、热解码（`80.0` vs `32.5`）、双路并发（`0.8.8` `125.5` vs `41.2 tok/s`）、零思考秒回（`off`, `rt=0`）、中文敏感史实（`35/37` vs `22/21`）与保留 `</parameter>`；`Muse` 胜在 `q260`（`0.8.8` `low` `225/260` vs Qwen4 `off` `213/260`，`0.8.7` 基线并在 `0.8.9` 复测）、`LCB15-high`（`0.8.8` `15/15`，`total_tokens=28,689` vs Qwen4 `0.8.7` `14/15`，`thinking_tokens=29,003`；注意两处 token 统计口径不同）、`35/35` 视觉 + `10.5 s` 大图 OCR 以及常驻显存（`23.38` vs `34.56 GB`）。
+- **限制披露：**
+  - Muse 必须关闭 `guided_grammar_enabled`（规避 `#6739` / 仍开放的 `#7240`）。
+  - `#6549`：Muse 会截断含 `</parameter>` 的工具参数。
+  - 合成注入探针（`im_tags` 与 `muse_tags` **各 1 例、共 2 例**）：Qwen4 关思考被劫持 `2/2`，Muse `0/2`；2 例不足以构成普遍防注入保证，客户端仍须转义 `<|im_start|>` / `<|im_end|>`。
+  - 2026-12-24 将 Muse 默认改至 `high` 后（`r4` 盲评每题 1 份 `+1.58`, `p=0.060`；`C6` 仍会编造虚构医书），尚未在默认新档下重跑 `q260` 与 `LCB15`（历史 `LCB15-high 15/15` 测于 2026-12-22）。
+  - 上游状态：`v0.8.10.dev1`（2026-12-27）已含 `#7062` tree drafting 与 `#7097`（by `@pierou`），但 `#7240`、`#7241`、`#7242`（加载 DFlash 草稿时 24 GB 内存峰值）截至 2026-12-29 仍开放，因此暂留 `0.8.9` 稳定版待复测。
+
+### 补3.3 新增文件
+
+- `config/2026-12-29/` — Qwen4 与 Muse 的脱敏单模型合并片段（见 `config/RESTORE.md`）。
+- `data/2026-12-29-release/` — 脱敏汇总 JSON（`qwen4-swift-release-metrics.json`、`muse-glimmer-release-metrics.json`、`muse-dflash2-release-metrics.json`）。
+- `images/fig20_*.png` ~ `images/fig28_*.png` — 九张重新渲染的脱敏双语图表（CC BY 4.0）。

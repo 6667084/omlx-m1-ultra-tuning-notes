@@ -1,0 +1,33 @@
+{
+  "max_context_window": 262144,
+  "max_tokens": 65536,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "top_k": 64,
+  "min_p": 0.0,
+  "presence_penalty": 0.0,
+  "repetition_penalty": 1.0,
+  "force_sampling": false,
+  "enable_thinking": true,
+  "thinking_budget_enabled": false,
+  "chat_template_kwargs": {
+    "reasoning_effort": "high",
+    "current_date": ""
+  },
+  "ttl_seconds": 1800,
+  "activation_fp16_enabled": false,
+  "dflash_enabled": true,
+  "dflash_draft_model": "<path-to>/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit",
+  "dflash_draft_quant_enabled": false,
+  "dflash_block_size": 8,
+  "dflash_verify_mode": "adaptive",
+  "guided_grammar_enabled": false,
+  "turboquant_kv_enabled": false,
+  "mtp_enabled": false,
+  "moe_expert_offload_enabled": false,
+  "specprefill_enabled": false,
+  "vlm_mtp_enabled": false,
+  "loopcd_enabled": false,
+  "is_pinned": false,
+  "trust_remote_code": false
+}

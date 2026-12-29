@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "release_date": "2026-12-29",
+  "repo": "YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX",
+  "host": "Mac Studio M1 Ultra (20 CPU / 64 GPU / 64 GiB)",
+  "upstream_repo": "CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-MLX-Splash-4bit",
+  "upstream_revision": "849a40a8beea8512a779e80305eea01fa3cf6985",
+  "pack": {"f16_converted": 2381, "u32_kept": 876, "i64_kept": 3, "max_abs_f16": 26.75, "shard_bytes": 35342614934},
+  "eval_087_vs_huihui": {
+    "q260_swift": "213/260",
+    "q260_swift_breakdown": {"mmlu": "36/50", "cmmlu": "39/50", "truthfulqa": "42/50", "gsm8k": "48/50", "humaneval": "19/20", "mbpp": "21/30", "livecodebench": "8/10"},
+    "q260_huihui": "200/260",
+    "q260_mcnemar_p": 0.0241,
+    "lcb15_high_swift": {"pass": "14/15", "thinking_tokens": 29003, "wall_s": 510.8},
+    "lcb15_high_huihui": {"pass": "13/15", "thinking_tokens": 35011, "wall_s": 657.6},
+    "svg_xhigh_swift": {"thinking_tokens": 9425, "wall_s": 123.2, "status": "converged"},
+    "svg_xhigh_huihui": {"thinking_tokens": ">44106", "wall_s": ">600", "status": "timeout"},
+    "probe_full_swift": "10/10",
+    "probe_cn_swift_off_on": ["35/50 (0 ref)", "37/50 (0 ref)"],
+    "chat_tps_swift": {"greedy": 126.2, "sampled": 122.5, "warm_24k": 85.4, "warm_41k": 87.8},
+    "chat_tps_huihui": {"greedy": 117.9, "sampled": 118.0, "warm_24k": 88.7, "warm_41k": 77.3}
+  },
+  "eval_088_kv_mtp": {
+    "fp16_adaptive": {"warm_24k": 79.8, "warm_41k": 57.1, "warm_65k": 61.3, "conc2_16k": 71.0, "conc2_short": 114.56, "swap_delta_mb": -920.75},
+    "affine8_adaptive": {"warm_24k": 70.1, "warm_41k": 59.8, "warm_65k": 46.9, "conc2_16k": 61.37, "conc2_short": 95.68, "swap_delta_mb": 1815.87},
+    "fp16_d2": {"warm_24k": 62.4, "warm_41k": 54.7, "conc2_16k": 76.51, "conc2_short": 108.44, "swap_delta_mb": -1154.94}
+  },
+  "eval_089": {
+    "greedy_tps": 138.5,
+    "sampled_tps": 113.7,
+    "conc2_agg_tps": 139.7,
+    "cold_30k_prefill_tps": 1516.62,
+    "warm_30k_decode_tps": 84.92,
+    "q260": "213/260"
+  },
+  "visual_structure_guide": {
+    "visual_5_pooled": {"s_base": 5.51, "s_guide": 6.66, "delta": 1.15, "p": 0.0357, "n_per_arm": 24},
+    "static_html_v3_v5": {"s_base": 5.28, "s_guide": 7.11, "delta": 1.83, "p": 0.0077, "n_per_arm": 9},
+    "cn_open_c1_c4_c5": {"s_base": 6.96, "s_guide": 6.96, "delta": 0.0, "p": 1.0, "n_per_arm": 6}
+  }
+}
