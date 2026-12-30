@@ -23,10 +23,10 @@ Do not · 不要
 
 The original `settings.redacted.json` and `model_settings.json` above remain unchanged for **historical `oMLX 0.7.0` reproducibility**. For the current **4-model `oMLX 0.8.9` (build `4515`)** stack, `config/2026-12-29/` provides **two per-model merge snippets only** (not a full `~/.omlx/model_settings.json` replacement):
 
-1. `config/2026-12-29/qwen4-model-entry.json` → `YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX` (`7f435f5914bb9e8db6096f4cb490658f653e34af`)
+1. `config/2026-12-29/qwen4-model-entry.json` → `YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX` (`19c99e144cd19a01e65edcd8f6e1dee78e010a59`)
    - Uses `reasoning_effort: "xhigh"` (pass `reasoning_effort="off"` per request to disable thinking), `max_context_window: 196608`, adaptive MTP (`mtp_enabled: true`).
    - **Important when merging over an older entry:** remove any stale `mtp_fixed_depth` key so Qwen4 does not inherit a fixed depth from an earlier model.
-2. `config/2026-12-29/muse-model-entry.json` → `YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX` (`92c78b98a8d513c5c1f75346d6e9d9dcb4799223`) + companion drafter `YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16` (`9c83704835843c42d5d127b05bc1276aeccf4a09`)
+2. `config/2026-12-29/muse-model-entry.json` → `YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX` (`f0caa89ab7829e5d695923bf22af1ea0b77c57f9`) + companion drafter `YCF-AI/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit-FP16` (`87b73f01ccc53979aaf0dd7f093ee3d5178f01c5`)
    - Uses `reasoning_effort: "high"`, `max_context_window: 262144`, `dflash_block_size: 8`, `dflash_verify_mode: "adaptive"`, `dflash_draft_quant_enabled: false`, `guided_grammar_enabled: false` (workaround for `#6739` / `#7240`), `trust_remote_code: false`.
    - **Path placeholder:** replace the **entire** `<path-to>/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit` value with the absolute path to your downloaded drafter directory. Note that the local directory name omits the `-FP16` suffix used by the Hugging Face repo ID.
 3. **Two BGE models are still required for the complete 4-model stack** (`oMLX >= 0.7.1`, after `#4168` fixed the XLM-R FP16 mask cast):
